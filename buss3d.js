@@ -24,7 +24,7 @@
   const PANEL = [.4, 2.36];
   async function dekor() {
     const [scania, scaniaBla, symbol, ssf] = await Promise.all([bild(LOGGA.scania), bild(LOGGA.scaniaBla), bild(LOGGA.symbol), bild(LOGGA.ssfBla)]);
-    const B = 4096, H = 540, PX = H / (PANEL[1] - PANEL[0]); const c = document.createElement('canvas'); c.width = B; c.height = H * 2; const g = c.getContext('2d');
+    const B = 4096, H = 540, PX = H / (PANEL[1] - PANEL[0]); const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; const g = c.getContext('2d', { willReadFrequently: true }); g.scale(2048 / B, 1024 / (H * 2)); // ritas direkt i 2048 × 1024 på processorn (prestanda 2026-12-03) – samma koordinater som förut
     const y = (m) => (PANEL[1] - m) * PX; // meter över marken → pixel
     const kant = (off) => { g.moveTo(0, y(.95 + off)); g.bezierCurveTo(B * .22, y(1.02 + off), B * .4, y(1.5 + off), B * .62, y(1.62 + off)); g.bezierCurveTo(B * .8, y(1.72 + off), B * .92, y(1.8 + off), B, y(1.84 + off)); };
     const sida = (y0, frontVanster) => {
@@ -123,8 +123,10 @@
     const textur = (enhet, kalla) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + enhet); gl.bindTexture(gl.TEXTURE_2D, t);
       // skärpa: 2-potens + mipmaps + anisotropi, så dekoren och texten inte flimrar när bussen är liten
       const pot = (n) => 2 ** Math.round(Math.log2(n)); let k = kalla; const kw = kalla.width || 0, kh = kalla.height || 0;
-      if (kw && kh && (pot(kw) !== kw || pot(kh) !== kh)) { k = document.createElement('canvas'); k.width = Math.min(4096, pot(kw)); k.height = Math.min(4096, pot(kh)); const kg = k.getContext('2d'); kg.imageSmoothingQuality = 'high'; kg.drawImage(kalla, 0, 0, k.width, k.height); }
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, k);
+      // prestanda (2026-12-03): högst 2048 px och pixlarna sparas en gång – varje buss laddar sedan upp en färdig bild (förut 4096 px ritades och lästes per buss)
+      if (kalla._pot) k = kalla._pot; else if (kw && kh && (pot(kw) !== kw || pot(kh) !== kh || kw > 2048)) { k = kalla._pot = document.createElement('canvas'); k.width = Math.min(2048, pot(kw)); k.height = Math.min(1024, pot(kh)); const kg = k.getContext('2d', { willReadFrequently: true }); kg.imageSmoothingQuality = 'high'; kg.drawImage(kalla, 0, 0, k.width, k.height); }
+      if (k.getContext && !k._px) { try { k._px = k.getContext('2d').getImageData(0, 0, k.width, k.height).data; } catch (e) { k._px = null; } }
+      if (k._px) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, k.width, k.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(k._px.buffer)); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, k);
       if (k.width && pot(k.width) === k.width && pot(k.height) === k.height) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
         const an = gl.getExtension('EXT_texture_filter_anisotropic'); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); }
       else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };

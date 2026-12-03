@@ -1420,6 +1420,10 @@ void main(){
       const p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f);
       for (const [namn, i] of Object.entries(ATTR)) gl.bindAttribLocation(p, i, namn);
       gl.linkProgram(p);
+      return { _p: p, _v: v, _f: f };
+    };
+    const programKlar = (x) => {
+      if (!x) return null; const { _p: p, _v: v, _f: f } = x;
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
         if (window.UPKroppLogg) console.warn(gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f));
         return null;
@@ -1512,13 +1516,16 @@ void main(){
     }
     let tbStor = false;
     const bygg = () => {
-      P = {
+      gl.getExtension('KHR_parallel_shader_compile');
+      const R = {
         fram: program(KROPP_VS, KROPP_FS(0)), bak: program(KROPP_VS, KROPP_FS(1)), spegel: program(KROPP_VS, KROPP_FS(2)),
         sken: program(KROPP_VS, KROPP_FS(3)), djup: program(KROPP_VS, KROPP_FS(4)),
         golv: program(GOLV_VS, GOLV_FS), punkt: program(PUNKT_VS, PUNKT_FS), skiva: program(SKIVA_VS, SKIVA_FS),
       };
+      const tbR = opts.tillbehor ? program(TB_VS, TB_FS) : null;
+      P = {}; for (const n in R) P[n] = programKlar(R[n]);
       if (Object.values(P).some((x) => !x)) return false;
-      if (opts.tillbehor) P.tb = program(TB_VS, TB_FS) || undefined;
+      if (opts.tillbehor) P.tb = programKlar(tbR) || undefined;
       golvBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, golvBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       P_ANTAL = Math.min(innerWidth, innerHeight) < 600 ? 26 : 40;
       const d = []; let fro = 7;
