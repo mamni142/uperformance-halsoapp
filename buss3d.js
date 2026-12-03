@@ -82,13 +82,13 @@
         vec2 q = vec2(vO.z - az, vO.y - .521); float r = length(q); float a0 = atan(q.y, q.x) + uRull;
         farg = vec3(.045, .047, .05); spec = .25; refl = .05; glans = 16.;
         if (abs(vNo.x) > .5) {
-          if (r > .36) { farg *= 1. + .5 * smoothstep(.36, .38, r) * (1. - smoothstep(.47, .52, r)); } // däckets sida, lite ljusare vulst
+          if (r > .36) { farg *= 1. + .5 * smoothstep(.36, .38, r) * (1. - smoothstep(.47, .52, r)); float tr = fract(a0 * 3. / 6.2831853); farg += vec3(.16) * (1. - smoothstep(.0, .05, abs(tr - .5) - .09)) * (1. - smoothstep(.006, .012, abs(r - .42))); } // däckets sida, lite ljusare vulst
           else {
             // polerad aluminiumfälg: kant, tio handhål, tio hjulmuttrar och nav – medelvärde över vinkeln bilden täcker (rörelseoskärpa)
             float hal = 0., mut = 0.;
             for (int i = 0; i < 8; i++) { float a = a0 - uBlur * (float(i) / 7.);
-              float sek = fract(a * 10. / 6.2831853) - .5; float bue = sek * 6.2831853 / 10. * r;
-              hal += (1. - smoothstep(.028, .04, length(vec2(bue * 1.25, (r - .215) * 1.6)))) / 8.;
+              float sek = fract(a * 6. / 6.2831853) - .5; float bue = sek * 6.2831853 / 6. * r;
+              hal += (1. - smoothstep(.036, .05, length(vec2(bue * 1.1, (r - .215) * 1.4)))) / 8.;
               float sm = fract(a * 10. / 6.2831853 + .5) - .5; mut += (1. - smoothstep(.012, .02, length(vec2(sm * 6.2831853 / 10. * r, r - .115)))) / 8.; }
             float ring = .5 + .5 * cos(r * 60.); // svarvade ringar i aluminiumet
             farg = vec3(.78, .8, .83) * (.9 + .1 * ring); spec = 1.4; refl = .5; glans = 110.;
@@ -96,6 +96,7 @@
             farg = mix(farg, vec3(.03, .035, .04), hal * .92);
             if (r < .09) farg = vec3(.42, .45, .5); if (r < .05) farg = vec3(.88, .9, .93);
             farg = mix(farg, vec3(.95, .96, .98), mut * .85);
+            float va = fract((a0 + .52) / 6.2831853) - .5; farg = mix(farg, vec3(1., .78, .1), (1. - smoothstep(.016, .024, length(vec2(va * 6.2831853 * r, r - .29)))) * .95); // ventilen i Ski Teams gula – syns snurra
           }
         }
       }
@@ -162,7 +163,7 @@
       // rak sidovy (fronten åt höger); hjulen rullar och vägscenen glider med samma fart FART
       const dt = forra ? Math.min(.1, (nu - forra) / 1000) : 0; forra = nu;
       const FART = FARTF ? (LUGN ? 0 : Math.max(0, FARTF())) : FART0;
-      rull += dt * FART / .521; gl.uniform1f(u('uBlur'), dt * FART / .521 * 1.2);
+      rull += dt * FART / .521; gl.uniform1f(u('uBlur'), Math.min(.14, dt * FART / .521 * .5));
       if (scen) scen.rita(dt, t, FART, canvas.clientWidth, canvas.clientHeight, (modell.m.rubrik.axlar || []).map((a) => a.z), dpr);
       gl.uniform1f(u('uRull'), rull);
       const kh = tat ? 1.95 : 3.3; const kam = [Math.sin(vinkel) * avst, kh, Math.cos(vinkel) * avst];
