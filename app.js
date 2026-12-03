@@ -110,7 +110,7 @@
     try {
       if (window.UPKropp?.montera) {
         kroppForm = onskadForm();
-        kropp = window.UPKropp.montera(scen, { lage: niva(), kropp: kroppForm, interaktiv: true, autoVrid: true, etiketter: true, tillbehor: LANDS ? 'landslaget' : '' });
+        kropp = window.UPKropp.montera(scen, { lage: niva(), kropp: kroppForm, interaktiv: true, autoVrid: true, etiketter: true, tillbehor: LANDS ? 'landslaget' : FORARE ? 'scania' : '' });
         kropp.onVal?.((id, p) => kroppVald(id, p));
         return;
       }

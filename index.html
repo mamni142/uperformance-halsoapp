@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&family=Manrope:wght@500;600;700&display=swap">
 <script>
-  // På en riktig telefon öppnas appen direkt i helskärm.
-  if (matchMedia('(max-width: 600px), (pointer: coarse) and (max-width: 900px)').matches) { const p = new URLSearchParams(location.search).get('pres'); location.replace(p === 'landslaget' ? 'landslaget/app.html?tema=landslaget' : 'app.html?tema=scania'); }
+  // På en riktig telefon (pekskärm) öppnas appen direkt i helskärm – ett smalt fönster på datorn visar sidan med iPhone-ramen.
+  if (matchMedia('(pointer: coarse) and (max-width: 900px)').matches && !matchMedia('(pointer: fine)').matches) { const p = new URLSearchParams(location.search).get('pres'); location.replace(p === 'landslaget' ? 'landslaget/app.html?tema=landslaget' : 'app.html?tema=scania'); }
 </script>
 <style>
   :root { --ink: #0b1520; --accent: #7ee0c3; --is: #a7d2ff; --ben: #f6f4ef; --mjuk: cubic-bezier(.22, 1, .36, 1); }
