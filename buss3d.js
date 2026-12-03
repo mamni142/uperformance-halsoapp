@@ -56,9 +56,14 @@
 
   const VS = `attribute vec3 aP; attribute vec3 aN; uniform mat4 uPV; uniform mat4 uM; uniform vec3 uMin; uniform vec3 uSpan;
     varying vec3 vO; varying vec3 vW; varying vec3 vN; varying vec3 vNo;
-    void main(){ vec3 o = uMin + (aP * .5 + .5) * uSpan; vO = o; vec4 w = uM * vec4(o, 1.); vW = w.xyz; vN = mat3(uM) * aN; vNo = aN; gl_Position = uPV * w; }`;
+    uniform mediump int uTyp; uniform vec3 uAxZ; uniform float uRull;
+    // hjulen (typ 6) vrids runt sin axel i hörnen – den riktiga fälgen och däcket rullar (2026-12-03, användaren: "hjulen ska röra på sig utan buggar")
+    void main(){ vec3 o = uMin + (aP * .5 + .5) * uSpan; vO = o; vec3 p = o; vec3 n = aN;
+      if (uTyp == 6) { float az = abs(o.z - uAxZ.x) < abs(o.z - uAxZ.y) ? uAxZ.x : uAxZ.y; az = abs(o.z - uAxZ.z) < abs(o.z - az) ? uAxZ.z : az;
+        float c = cos(uRull), s = sin(uRull); vec2 q = vec2(o.z - az, o.y - .521); p.z = az + q.x * c + q.y * s; p.y = .521 - q.x * s + q.y * c; n.z = aN.z * c + aN.y * s; n.y = -aN.z * s + aN.y * c; }
+      vec4 w = uM * vec4(p, 1.); vW = w.xyz; vN = mat3(uM) * n; vNo = aN; gl_Position = uPV * w; }`;
   const FS = `precision highp float; varying vec3 vO; varying vec3 vW; varying vec3 vN; varying vec3 vNo;
-    uniform int uTyp; uniform vec3 uKam; uniform vec3 uMin; uniform vec3 uSpan; uniform sampler2D uSida; uniform sampler2D uFront; uniform float uTid; uniform vec3 uAxZ; uniform float uRull; uniform float uBlur;
+    uniform mediump int uTyp; uniform vec3 uKam; uniform vec3 uMin; uniform vec3 uSpan; uniform sampler2D uSida; uniform sampler2D uFront; uniform float uTid; uniform vec3 uAxZ; uniform float uRull; uniform float uBlur;
     vec3 himmel(vec3 r){ float y = r.y; vec3 hor = vec3(.62,.74,.86), up = vec3(.12,.24,.46), ner = vec3(.16,.18,.22);
       vec3 c = y > 0. ? mix(hor, up, pow(y, .6)) : mix(hor * .7, ner, pow(-y, .5)); c += vec3(.25,.85,.7) * .18 * smoothstep(.15,.5,y) * (.5 + .5 * sin(r.x * 3. + uTid * .3)); return c; }
     void main(){
@@ -79,24 +84,23 @@
       else if (uTyp == 4) { farg = vec3(.07, .07, .075); spec = .15; refl = .03; glans = 12.; }
       else if (uTyp == 6) { // hjulen: däck och fälg ritas efter avståndet till axeln, mönstret vrids med uRull (hjulen rullar)
         float az = abs(vO.z - uAxZ.x) < abs(vO.z - uAxZ.y) ? uAxZ.x : uAxZ.y; az = abs(vO.z - uAxZ.z) < abs(vO.z - az) ? uAxZ.z : az;
-        vec2 q = vec2(vO.z - az, vO.y - .521); float r = length(q); float a0 = atan(q.y, q.x) + uRull;
+        vec2 q = vec2(vO.z - az, vO.y - .521); float r = length(q); float a0 = atan(q.y, q.x);
         farg = vec3(.045, .047, .05); spec = .25; refl = .05; glans = 16.;
         if (abs(vNo.x) > .5) {
           if (r > .36) { farg *= 1. + .5 * smoothstep(.36, .38, r) * (1. - smoothstep(.47, .52, r)); float tr = fract(a0 * 3. / 6.2831853); farg += vec3(.16) * (1. - smoothstep(.0, .05, abs(tr - .5) - .09)) * (1. - smoothstep(.006, .012, abs(r - .42))); } // däckets sida, lite ljusare vulst
           else {
-            // polerad aluminiumfälg: kant, tio handhål, tio hjulmuttrar och nav – medelvärde över vinkeln bilden täcker (rörelseoskärpa)
-            float hal = 0., mut = 0.;
+            // fem breda ekrar (2026-12-03, användaren: "hjulen ska röra på sig snyggt"): stora mörka fönster mellan blanka ekrar läses även när bussen är liten,
+            // och 5 fönster i 60 bilder/s ger ingen vagnshjulseffekt; kort rörelseoskärpa över vinkeln (8 prov)
+            float hal = 0.;
             for (int i = 0; i < 8; i++) { float a = a0 - uBlur * (float(i) / 7.);
-              float sek = fract(a * 6. / 6.2831853) - .5; float bue = sek * 6.2831853 / 6. * r;
-              hal += (1. - smoothstep(.036, .05, length(vec2(bue * 1.1, (r - .215) * 1.4)))) / 8.;
-              float sm = fract(a * 10. / 6.2831853 + .5) - .5; mut += (1. - smoothstep(.012, .02, length(vec2(sm * 6.2831853 / 10. * r, r - .115)))) / 8.; }
-            float ring = .5 + .5 * cos(r * 60.); // svarvade ringar i aluminiumet
-            farg = vec3(.78, .8, .83) * (.9 + .1 * ring); spec = 1.4; refl = .5; glans = 110.;
-            if (r > .325) farg *= .72; if (r > .3 && r < .31) farg *= .6;
-            farg = mix(farg, vec3(.03, .035, .04), hal * .92);
-            if (r < .09) farg = vec3(.42, .45, .5); if (r < .05) farg = vec3(.88, .9, .93);
-            farg = mix(farg, vec3(.95, .96, .98), mut * .85);
-            float va = fract((a0 + .52) / 6.2831853) - .5; farg = mix(farg, vec3(1., .78, .1), (1. - smoothstep(.016, .024, length(vec2(va * 6.2831853 * r, r - .29)))) * .95); // ventilen i Ski Teams gula – syns snurra
+              float sek = fract(a * 5. / 6.2831853) - .5; float bue = abs(sek) * 6.2831853 / 5. * r;
+              hal += (1. - smoothstep(r * .42, r * .42 + .018, bue)) * smoothstep(.11, .13, r) * (1. - smoothstep(.27, .29, r)) / 8.; }
+            float ring = .5 + .5 * cos(r * 60.);
+            farg = vec3(.8, .82, .85) * (.88 + .12 * ring); spec = 1.5; refl = .55; glans = 120.;
+            if (r > .31) farg *= .62; if (r > .29 && r < .305) farg *= .5;
+            farg = mix(farg, vec3(.02, .025, .03), hal * .95);
+            if (r < .1) farg = vec3(.5, .53, .58); if (r < .075) farg = vec3(.12, .14, .17); if (r < .045) farg = vec3(.9, .92, .95);
+            float va = fract((a0 + .63) / 6.2831853) - .5; farg = mix(farg, vec3(1., .78, .1), (1. - smoothstep(.018, .028, length(vec2(va * 6.2831853 * r, r - .3)))) * .95); // ventilen i Ski Teams gula – syns snurra
           }
         }
       }
